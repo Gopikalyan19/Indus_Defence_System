@@ -19,6 +19,7 @@ PROJECT_ROOT = BACKEND_DIR.parent
 DEFAULT_DATASET = (
     PROJECT_ROOT / "PLAN_AND_DATASET" / "synthetic_bilingual_defence_training_1500_complete.jsonl"
 )
+DEFAULT_OFFLINE_CACHE = PROJECT_ROOT / "model_outputs" / "dslm_model_outputs.json"
 
 
 class Settings(BaseSettings):
@@ -51,11 +52,16 @@ class Settings(BaseSettings):
     mock_when_unconfigured: bool = True
     dataset_path: Path = DEFAULT_DATASET
 
+    # When the live model cannot be reached, answer matching prompts from saved real model outputs
+    # (written by scripts/capture_model_outputs.py), so a demo works without internet.
+    offline_cache_enabled: bool = True
+    offline_cache_path: Path = DEFAULT_OFFLINE_CACHE
+
     request_timeout_seconds: float = 60.0
     max_message_chars: int = 2000
     max_history_messages: int = 8
     max_new_tokens: int = 512
-    temperature: float = 0.3
+    temperature: float = 0.0  # greedy, as in the DSLM evaluation
 
     @property
     def cors_origin_list(self) -> list[str]:

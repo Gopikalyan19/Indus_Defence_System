@@ -20,6 +20,7 @@ from functools import lru_cache
 
 from app.core.config import get_settings
 from app.schemas.chat import ChatRequest, Language, ModelId, Quiz
+from app.services.formatting import to_markdown
 from app.services.model_service import GenerationRequest, GenerationResult
 
 log = logging.getLogger(__name__)
@@ -179,36 +180,6 @@ def get_knowledge_base() -> KnowledgeBase:
 # Formatting helpers
 # ---------------------------------------------------------------------------
 
-_LIST_LINE = re.compile(r"^(\s*[-*]\s|\s*\d+[.)]\s)")
-_LABEL_LINE = re.compile(r"^([^:\n*]{2,40}):\s+(.*)$")
-# "Q1. question? A: answer"  /  "प्रश्न 1: question? उत्तर: answer"
-_QA_LINE = re.compile(r"^(Q\d+\.|प्रश्न \d+:)\s*(.+?)\s+(A:|उत्तर:)\s*(.+)$")
-
-
-def to_markdown(text: str) -> str:
-    """Turn the dataset's line-oriented responses into readable Markdown."""
-    out: list[str] = []
-    prev_list = False
-    for raw in text.splitlines():
-        line = raw.rstrip()
-        if not line.strip():
-            continue
-        is_list = bool(_LIST_LINE.match(line))
-        qa = _QA_LINE.match(line)
-        if qa:
-            line = f"**{qa.group(1)}** {qa.group(2)}  \n*{qa.group(3)}* {qa.group(4)}"
-        elif not is_list:
-            m = _LABEL_LINE.match(line)
-            if m:
-                line = f"**{m.group(1)}:** {m.group(2)}"
-            elif line.endswith(":"):
-                line = f"**{line}**"
-        sep = "\n" if (is_list and prev_list) else "\n\n"
-        out.append(line if not out else sep + line)
-        prev_list = is_list
-    return "".join(out)
-
-
 def _mask_subject(definition: str) -> str:
     """'Reverberation is persistent ...' -> 'It is persistent ...' for quiz options."""
     m = re.match(
@@ -251,6 +222,7 @@ _TXT = {
         "quiz_q": "Which statement best describes {c}?",
         "quiz_expl": "Correct: {d}",
         "your_answer": "Your answer",
+        "correct": "Correct. Well reasoned.",
         "correct_idea": "Correct idea",
         "try_again": "Try again: restate {c} in your own words, keeping what is observed separate from what is assumed.",
         "no_topic": (
@@ -265,6 +237,7 @@ _TXT = {
         "quiz_q": "{c} का सबसे सही वर्णन कौन-सा कथन करता है?",
         "quiz_expl": "सही उत्तर: {d}",
         "your_answer": "आपका उत्तर",
+        "correct": "सही। अच्छा तर्क।",
         "correct_idea": "सही विचार",
         "try_again": "फिर से प्रयास करें: {c} को अपने शब्दों में बताइए, और अवलोकन को अनुमान से अलग रखें।",
         "no_topic": (
@@ -339,7 +312,11 @@ class MockModelProvider:
             text = self._task_text(concept, "quiz_generation", req)
             return GenerationResult(answer=to_markdown(text), quiz=self._quiz(concept, req), mock=True)
 
-        # explain_wrong_answer
+        if action == "check_answer" and req.answer_correct:
+            definition = self.kb.definition(concept, req.language)
+            return GenerationResult(answer=f"**{t['correct']}**\n\n{definition}", mock=True)
+
+        # explain_wrong_answer, or check_answer on a wrong pick
         parts: list[str] = []
         if req.learner_answer:
             parts.append(f"**{t['your_answer']}:** “{req.learner_answer.strip()}”")

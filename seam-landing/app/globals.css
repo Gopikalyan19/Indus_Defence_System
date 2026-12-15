@@ -1,0 +1,102 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root,
+  [data-theme="light"] {
+    color-scheme: light;
+    --canvas: 255 255 255;
+    --rail: 248 248 247;
+    --rail-hover: 240 240 238;
+    --rail-active: 234 234 232;
+    --ink: 20 20 20;
+    --ink-strong: 10 10 10;
+    --ink-body: 43 43 43;
+    --ink-muted: 110 110 110;
+    --ink-subtle: 143 143 143;
+    --line: 232 232 230;
+    --line-strong: 214 214 211;
+    --chip: 255 255 255;
+    --chip-hover: 245 245 244;
+    --chip-active: 237 237 235;
+    --composer: 243 243 242;
+    --composer-line: 230 230 228;
+    --composer-focus: 207 207 204;
+    --send-idle: 163 163 160;
+    --send-active: 20 20 20;
+    --focus: 59 111 224;
+    --alert: 200 16 46;
+    --success: 31 157 85;
+    --shadow: 20 20 20;
+    --shadow-menu-alpha: 0.1;
+    --backdrop: 20 20 20 / 0.28;
+  }
+
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --canvas: 26 26 26;
+    --rail: 17 17 17;
+    --rail-hover: 31 31 31;
+    --rail-active: 42 42 42;
+    --ink: 237 237 237;
+    --ink-strong: 250 250 250;
+    --ink-body: 212 212 212;
+    --ink-muted: 161 161 161;
+    --ink-subtle: 122 122 122;
+    --line: 44 44 44;
+    --line-strong: 61 61 61;
+    --chip: 31 31 31;
+    --chip-hover: 38 38 38;
+    --chip-active: 48 48 48;
+    --composer: 34 34 34;
+    --composer-line: 48 48 48;
+    --composer-focus: 74 74 74;
+    --send-idle: 107 107 107;
+    --send-active: 242 242 242;
+    --focus: 107 155 255;
+    --alert: 255 99 117;
+    --success: 61 214 140;
+    --shadow: 0 0 0;
+    --shadow-menu-alpha: 0.5;
+    --backdrop: 0 0 0 / 0.6;
+  }
+  html,
+  body {
+    @apply h-full bg-rail text-ink antialiased transition-colors duration-200;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    @apply bg-ink text-canvas;
+  }
+
+  dialog::backdrop {
+    background: rgb(var(--backdrop, 20 20 20 / 0.4));
+  }
+}
+
+@layer components {
+  .focus-ring {
+    @apply outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas;
+  }
+
+  .eyebrow {
+    @apply font-mono text-2xs font-medium uppercase tracking-[0.08em] text-ink-muted;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}

@@ -18,11 +18,22 @@ from typing import Protocol
 import httpx
 
 from app.core.config import Settings, get_settings
-from app.schemas.chat import ChatRequest, ModelId, ModelInfo, Quiz
+from app.schemas.chat import ChatRequest, ModelId, ModelInfo, Quiz, TrainingAction
 
 MODEL_LABELS: dict[ModelId, str] = {
     "base_indus": "Base Project Indus",
     "dslm": "Defence Training DSLM",
+}
+
+# Per-action answer budgets, a safety net above the longest trained answers (the DSLM stops on its own at the
+# end of its answer). The served model generates ~2.4 tokens/s. Each is still capped by MAX_NEW_TOKENS.
+ACTION_MAX_TOKENS: dict[TrainingAction, int] = {
+    "explain_concept": 512,
+    "explain_simpler": 220,
+    "key_points": 300,
+    "quiz_me": 300,
+    "explain_wrong_answer": 320,
+    "check_answer": 320,
 }
 
 
@@ -72,11 +83,15 @@ class RemoteModelProvider:
         self._settings = settings
 
     def _build_payload(self, gen: GenerationRequest) -> dict:
+        # Decoding as in the DSLM evaluation (VLLM_SERVING_PLAN.md step 5). repetition_penalty and
+        # chat_template_kwargs are vLLM extras; without enable_thinking=false every answer opens with reasoning.
         return {
             "model": self._model_name,
             "messages": gen.messages,
-            "max_tokens": self._settings.max_new_tokens,
+            "max_tokens": min(ACTION_MAX_TOKENS[gen.request.action], self._settings.max_new_tokens),
             "temperature": self._settings.temperature,
+            "repetition_penalty": 1.15,
+            "chat_template_kwargs": {"enable_thinking": False},
         }
 
     @staticmethod
@@ -100,7 +115,8 @@ class RemoteModelProvider:
         raise ModelError("model_bad_response", "The model service returned an unexpected response format.")
 
     async def generate(self, gen: GenerationRequest) -> GenerationResult:
-        headers = {"Content-Type": "application/json"}
+        # ngrok-skip-browser-warning: skips ngrok's free-plan warning page; other servers ignore it
+        headers = {"Content-Type": "application/json", "ngrok-skip-browser-warning": "true"}
         if self._api_key:
             headers["Authorization"] = f"Bearer {self._api_key}"
         try:
